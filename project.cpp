@@ -70,10 +70,10 @@ void initData() {
     }
 
     ofstream fout(FILE_DATA);
-    fout << "10 Ramesh 81.5\n";
-    fout << "12 Kavya 92.0\n";
-    fout << "14 Tejas 75.25\n";
-    fout << "18 Deeksha 88.75\n";
+    fout << "10 Hemanth 81.5\n";
+    fout << "12 Sasi Kanth 92.0\n";
+    fout << "14 Ram Nayak 75.25\n";
+    fout << "18 chithanya 88.75\n";
     fout.close();
 
     cout << "Sample data generated.\n\n";
@@ -312,3 +312,4 @@ int main() {
 
     return 0;
 }
+
