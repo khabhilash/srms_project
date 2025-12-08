@@ -1,259 +1,314 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <vector>
+#include <termios.h>
+#include <unistd.h>
+#include <cstdio>
 
-#define STUD_FILE "students.txt"
-#define CRE_FILE  "credentials.txt"
-#define MAX_ATTEMPTS 3
+using namespace std;
 
-char currentUser[50];
-char currentRole[20];
+// ------------------- DATA STRUCTURES -------------------
 
-int login() {
-    char u[50], p[50], r[20];
-    char inUser[50], inPass[50];
-    int attempt = 0;
+struct Record {
+    int no;
+    string fullname;
+    float score;
+};
 
-    printf("WELCOME TO THE STUDENT MANAGEMENT SYSTEM\n");
+struct Login {
+    string uid;
+    string pwd;
+    string type;
+};
 
-    while (attempt < MAX_ATTEMPTS) {
-        printf("\n--- Login Attempt %d of %d ---\n", attempt + 1, MAX_ATTEMPTS);
-        printf("USERNAME: ");
-        scanf("%49s", inUser); 
-        printf("PASSWORD: ");
-        scanf("%49s", inPass); 
+// Built-in accounts
+vector<Login> accountDB = {
+    {"admin", "admin123", "admin"},
+    {"teacher", "staff123", "staff"},
+    {"guest", "guest", "guest"}
+};
 
-        FILE *fp = fopen(CRE_FILE, "r");
-        if (!fp) {
-            printf("Credential file missing! Cannot proceed.\n");
-            return 0;
+string activeUser;
+string activeType;
+const string FILE_DATA = "stud_data.txt";
+
+// ------------------- PASSWORD MASKING -------------------
+string readPassword() {
+    struct termios oldt, newt;
+    tcgetattr(STDIN_FILENO, &oldt);
+    newt = oldt;
+    newt.c_lflag &= ~ECHO;
+
+    tcsetattr(STDIN_FILENO, TCSANOW, &newt);
+
+    string str;
+    char ch;
+
+    while ((ch = getchar()) != '\n' && ch != EOF) {
+        if ((ch == 127 || ch == '\b') && !str.empty()) {
+            str.pop_back();
+            cout << "\b \b";
+        } else {
+            str.push_back(ch);
+            cout << "*";
         }
-
-        int loggedIn = 0;
-        fseek(fp, 0, SEEK_SET); 
-        
-        while (fscanf(fp, "%49s %49s %19s", u, p, r) == 3) {
-            if (strcmp(inUser, u) == 0 && strcmp(inPass, p) == 0) {
-                strncpy(currentUser, u, sizeof(currentUser) - 1);
-                currentUser[sizeof(currentUser) - 1] = '\0';
-                strncpy(currentRole, r, sizeof(currentRole) - 1);
-                currentRole[sizeof(currentRole) - 1] = '\0';
-                fclose(fp);
-                return 1;
-            }
-        }
-
-        fclose(fp);
-        printf("Invalid username or password.\n");
-        attempt++;
     }
 
-    printf("\nMaximum login attempts exceeded. Exiting.\n");
-    return 0;
+    tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+    cout << endl;
+    return str;
 }
 
-void searchStudent() {
-    int find, roll;
-    char name[50];
-    float mark;
+// ------------------- CREATE DEFAULT DATA -------------------
+void initData() {
+    ifstream fcheck(FILE_DATA);
 
-    printf("Enter roll to search: ");
-    scanf("%d", &find);
+    if (fcheck.is_open()) {
+        fcheck.close();
+        return; 
+    }
 
-    FILE *fp = fopen(STUD_FILE, "r");
-    if (!fp) {
-        printf("No student file!\n");
+    ofstream fout(FILE_DATA);
+    fout << "10 Ramesh 81.5\n";
+    fout << "12 Kavya 92.0\n";
+    fout << "14 Tejas 75.25\n";
+    fout << "18 Deeksha 88.75\n";
+    fout.close();
+
+    cout << "Sample data generated.\n\n";
+}
+
+// ------------------- LOGIN VERIFICATION -------------------
+bool authenticate() {
+    string id, pwd;
+
+    cout << "\n********* LOGIN *********\n";
+    cout << "User ID: ";
+    cin >> id;
+
+    cout << "Password: ";
+    cin.ignore();
+    pwd = readPassword();
+
+    for (auto &acc : accountDB) {
+        if (acc.uid == id && acc.pwd == pwd) {
+            activeUser = acc.uid;
+            activeType = acc.type;
+            return true;
+        }
+    }
+    return false;
+}
+
+// ------------------- CRUD FUNCTIONS -------------------
+
+void addRecord() {
+    Record r;
+
+    cout << "Enter Roll No: ";
+    cin >> r.no;
+    cout << "Enter Name: ";
+    cin >> r.fullname;
+    cout << "Enter Marks: ";
+    cin >> r.score;
+
+    ofstream fout(FILE_DATA, ios::app);
+    fout << r.no << " " << r.fullname << " " << r.score << "\n";
+    fout.close();
+
+    cout << "Record inserted successfully.\n";
+}
+
+void showRecords() {
+    ifstream fin(FILE_DATA);
+    if (!fin) {
+        cout << "No student records available.\n";
         return;
     }
 
-    int found = 0;
-    while (fscanf(fp, "%d %49s %f", &roll, name, &mark) == 3) {
-        if (roll == find) {
-            printf("\n--- Student Details ---\n");
-            printf("Roll: %d\n", roll);
-            printf("Name: %s\n", name);
-            printf("Mark: %.2f\n", mark);
-            printf("-----------------------\n");
-            found = 1;
-            break; 
+    Record r;
+    cout << "\n--- STUDENT DATA ---\n";
+
+    while (fin >> r.no >> r.fullname >> r.score) {
+        cout << "Roll: " << r.no
+             << " | Name: " << r.fullname
+             << " | Marks: " << r.score << endl;
+    }
+    fin.close();
+}
+
+void findRecord() {
+    int id;
+    cout << "Enter Roll No to find: ";
+    cin >> id;
+
+    ifstream fin(FILE_DATA);
+    Record r;
+    bool ok = false;
+
+    while (fin >> r.no >> r.fullname >> r.score) {
+        if (r.no == id) {
+            cout << "\nRecord Found:\n";
+            cout << "Roll: " << r.no
+                 << " | Name: " << r.fullname
+                 << " | Marks: " << r.score << endl;
+            ok = true;
+            break;
         }
     }
-    fclose(fp);
-    if (!found) {
-        printf("Student with roll %d not found!\n", find);
-    }
+    fin.close();
+
+    if (!ok)
+        cout << "No matching student.\n";
 }
 
-void addStudent() {
-    int roll;
-    char name[50];
-    float mark;
+void editRecord() {
+    int id;
+    cout << "Enter Roll No to modify: ";
+    cin >> id;
 
-    printf("Roll: ");
-    if (scanf("%d", &roll) != 1) { return; } 
-    printf("Name: ");
-    scanf(" %49[^\n]", name); 
-    printf("Mark: ");
-    if (scanf("%f", &mark) != 1) { return; }
+    ifstream fin(FILE_DATA);
+    ofstream temp("temp.txt");
 
-    FILE *fp = fopen(STUD_FILE, "a");
-    fprintf(fp, "%d %s %.2f\n", roll, name, mark);
-    fclose(fp);
+    Record r;
+    bool ok = false;
 
-    printf("Student added!\n");
-}
-
-void displayStudents() {
-    FILE *fp = fopen(STUD_FILE, "r");
-    if (!fp) {
-        printf("No student file!\n");
-        return;
-    }
-
-    int roll;
-    char name[50];
-    float mark;
-
-    printf("\n--- All Students ---\n");
-    printf("Roll\tName\tMark\n");
-    printf("----\t----\t----\n");
-    while (fscanf(fp, "%d %49s %f", &roll, name, &mark) == 3) { 
-        printf("%d\t%s\t%.2f\n", roll, name, mark);
-    }
-    printf("--------------------\n");
-
-    fclose(fp);
-}
-
-void deleteStudent() {
-    int delRoll;
-    printf("Enter roll to delete: ");
-    if (scanf("%d", &delRoll) != 1) { printf("Invalid input.\n"); return; }
-
-    FILE *fp = fopen(STUD_FILE, "r");
-    FILE *temp = fopen("temp.txt", "w");
-    if (!fp || !temp) { return; }
-
-    int roll;
-    char name[50];
-    float mark;
-    int found = 0;
-
-    while (fscanf(fp, "%d %49s %f", &roll, name, &mark) == 3) {
-        if (roll != delRoll) {
-            fprintf(temp, "%d %s %.2f\n", roll, name, mark);
-        } else {
-            found = 1;
+    while (fin >> r.no >> r.fullname >> r.score) {
+        if (r.no == id) {
+            cout << "New Name: ";
+            cin >> r.fullname;
+            cout << "New Marks: ";
+            cin >> r.score;
+            ok = true;
         }
+        temp << r.no << " " << r.fullname << " " << r.score << "\n";
     }
 
-    fclose(fp);
-    fclose(temp);
+    fin.close();
+    temp.close();
 
-    remove(STUD_FILE);
-    rename("temp.txt", STUD_FILE);
+    remove(FILE_DATA.c_str());
+    rename("temp.txt", FILE_DATA.c_str());
 
-    if (found) printf("Student deleted!\n");
-    else printf("Roll not found!\n");
+    if (ok)
+        cout << "Record updated successfully.\n";
+    else
+        cout << "Record not found.\n";
 }
 
-void updateStudent() {
-    int updateRoll;
-    printf("Enter roll to update: ");
-    if (scanf("%d", &updateRoll) != 1) { printf("Invalid input.\n"); return; }
+void removeRecord() {
+    int id;
+    cout << "Enter Roll No to delete: ";
+    cin >> id;
 
-    FILE *fp = fopen(STUD_FILE, "r");
-    FILE *temp = fopen("temp.txt", "w");
-    if (!fp || !temp) { return; }
+    ifstream fin(FILE_DATA);
+    ofstream temp("temp.txt");
 
-    int roll;
-    char name[50];
-    float mark;
-    int found = 0;
+    Record r;
+    bool ok = false;
 
-    while (fscanf(fp, "%d %49s %f", &roll, name, &mark) == 3) {
-        if (roll == updateRoll) {
-            found = 1;
-            char newName[50];
-            float newMark;
-
-            printf("New Name: ");
-            scanf(" %49[^\n]", newName);
-            printf("New Mark: ");
-            if (scanf("%f", &newMark) != 1) { return; }
-
-            fprintf(temp, "%d %s %.2f\n", roll, newName, newMark);
-        } else {
-            fprintf(temp, "%d %s %.2f\n", roll, name, mark);
+    while (fin >> r.no >> r.fullname >> r.score) {
+        if (r.no == id) {
+            ok = true;
+            continue;
         }
+        temp << r.no << " " << r.fullname << " " << r.score << "\n";
     }
 
-    fclose(fp);
-    fclose(temp);
+    fin.close();
+    temp.close();
 
-    remove(STUD_FILE);
-    rename("temp.txt", STUD_FILE);
+    remove(FILE_DATA.c_str());
+    rename("temp.txt", FILE_DATA.c_str());
 
-    if (found) printf("Student updated!\n");
-    else printf("Roll not found!\n");
+    if (ok)
+        cout << "Record removed.\n";
+    else
+        cout << "Student Not Found.\n";
 }
 
-void adminMenu() {
-    int c;
-    while (1) {
-        printf("\nADMIN MENU\n");
-        printf("1.Add Student\n2.Display All Students\n3.Search Student by Roll\n4.Update Student\n5.Delete Student\n6.Logout\n");
-        if (scanf("%d",&c) != 1) { c = 0; }
-        
-        if(c==1)addStudent();
-        else if(c==2)displayStudents();
-        else if(c==3)searchStudent();
-        else if(c==4)updateStudent();
-        else if(c==5)deleteStudent();
-        else return;
-    }
+// ------------------- MENUS -------------------
+
+void adminPanel() {
+    int ch;
+
+    do {
+        cout << "\n--- ADMIN PANEL ---\n";
+        cout << "1. Add Student\n";
+        cout << "2. View All\n";
+        cout << "3. Search\n";
+        cout << "4. Modify\n";
+        cout << "5. Delete\n";
+        cout << "6. Logout\n";
+        cout << "Enter choice: ";
+        cin >> ch;
+
+        switch (ch) {
+            case 1: addRecord(); break;
+            case 2: showRecords(); break;
+            case 3: findRecord(); break;
+            case 4: editRecord(); break;
+            case 5: removeRecord(); break;
+            case 6: return;
+            default: cout << "Invalid option.\n";
+        }
+    } while (true);
 }
 
-void staffMenu() {
-    int c;
-    while (1) {
-        printf("\nSTAFF MENU\n");
-        printf("1.Add Student\n2.Display All Students\n3.Search Student by Roll\n4.Update Student\n5.Logout\n");
-        if (scanf("%d",&c) != 1) { c = 0; }
-        
-        if(c==1)addStudent();
-        else if(c==2)displayStudents();
-        else if(c==3)searchStudent();
-        else if(c==4)updateStudent();
-        else return;
-    }
+void staffPanel() {
+    int ch;
+    do {
+        cout << "\n--- STAFF PANEL ---\n";
+        cout << "1. View Students\n";
+        cout << "2. Search\n";
+        cout << "3. Logout\n";
+        cout << "Choice: ";
+        cin >> ch;
+
+        switch(ch) {
+            case 1: showRecords(); break;
+            case 2: findRecord(); break;
+            case 3: return;
+            default: cout << "Invalid input.\n";
+        }
+    } while (true);
 }
 
-void guestMenu() {
-    int c;
-    while (1) {
-        printf("\nGUEST MENU\n");
-        printf("1.Display All Students\n2.Search Student by Roll\n3.Logout\n");
-        if (scanf("%d",&c) != 1) { c = 0; }
-        
-        if(c==1)displayStudents();
-        else if(c==2)searchStudent();
-        else return;
-    }
+void guestPanel() {
+    int ch;
+    do {
+        cout << "\n--- GUEST PANEL ---\n";
+        cout << "1. View Students\n";
+        cout << "2. Logout\n";
+        cout << "Choice: ";
+        cin >> ch;
+
+        if (ch == 1) showRecords();
+        else if (ch == 2) return;
+        else cout << "Limited access only!\n";
+
+    } while (true);
 }
 
+void routeUser() {
+    if (activeType == "admin")
+        adminPanel();
+    else if (activeType == "staff")
+        staffPanel();
+    else
+        guestPanel();
+}
+
+// ------------------- MAIN -------------------
 int main() {
-    if (!login()) {
-        return 0;
+    initData();
+
+    if (authenticate()) {
+        routeUser();
+    } else {
+        cout << "Login failed. Exiting...\n";
     }
 
-    printf("\nSuccessfully logged in as: %s (%s)\n", currentUser, currentRole);
-
-    if (strcmp(currentRole,"admin")==0) adminMenu();
-    else if (strcmp(currentRole,"staff")==0) staffMenu();
-    else if (strcmp(currentRole,"guest")==0) guestMenu();
-    else printf("Unknown role. Exiting.\n");
-
-    printf("Logged out. Goodbye!\n");
     return 0;
 }
