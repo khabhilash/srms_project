@@ -2,6 +2,7 @@ Student Record Management System
 Project Overview
 The Student Record Management System is a software application designed to streamline the administrative tasks of educational institutions. It facilitates the efficient handling of student details, academic performance, and course enrollment, replacing manual paper-based records with a centralized digital database.
 
+
 • Key Features
 
 1.Admin Dashboard: A central interface to monitor student statistics and faculty data.
@@ -16,6 +17,7 @@ The Student Record Management System is a software application designed to strea
 
 6.Data Export: Generate simple reports or transcripts.
 
+
 • Technology Stack
 
 1Frontend: [Insert Frontend Tech, e.g., HTML/CSS or Tkinter]
@@ -23,6 +25,7 @@ The Student Record Management System is a software application designed to strea
 2.Backend: [Insert Backend Tech, e.g., Python or Java]
 
 3.Database: [Insert Database, e.g., MySQL or SQLite]
+
 
 • Installation and Setup
 
@@ -33,6 +36,7 @@ The Student Record Management System is a software application designed to strea
 3.Database Configuration: Create a local database and import the provided SQL schema file to set up the necessary tables.
 
 4.Run the Application: Execute the main application file to launch the system.
+
 
 • Future Improvements
 
